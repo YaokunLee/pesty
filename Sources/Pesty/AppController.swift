@@ -40,9 +40,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self, selector: #selector(appActivated(_:)),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
 
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(systemDidWake),
-            name: NSWorkspace.didWakeNotification, object: nil)
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.sessionDidBecomeActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(
+                self, selector: #selector(systemDidWake), name: name, object: nil)
+        }
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(screenParametersChanged),

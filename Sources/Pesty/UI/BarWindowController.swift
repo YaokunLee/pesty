@@ -1,7 +1,46 @@
 import AppKit
 import SwiftUI
 
+// Mark only the history strip, leaving the pinboard tabs and other windows alone.
+struct HistoryScrollAnchor: NSViewRepresentable {
+    final class Anchor: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            (window as? BarPanel)?.historyAnchor = self
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    func makeNSView(context: Context) -> Anchor { Anchor() }
+    func updateNSView(_ view: Anchor, context: Context) {}
+}
+
 final class BarPanel: NSPanel {
+    weak var historyAnchor: NSView?
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .scrollWheel,
+           abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX),
+           let scroll = historyAnchor?.enclosingScrollView,
+           scroll.bounds.contains(scroll.convert(event.locationInWindow, from: nil)),
+           let document = scroll.documentView {
+            let clip = scroll.contentView
+            let limit = document.frame.width - clip.bounds.width
+            if limit > 0 {
+                // Precise devices already report points. Scale wheel lines to card size.
+                let scale = event.hasPreciseScrollingDeltas ? 1 : (Theme.cardWidth + Theme.cardSpacing) / 3
+                let dx = event.scrollingDeltaY * scale * (event.isDirectionInvertedFromDevice ? 1 : -1)
+                var origin = clip.bounds.origin
+                origin.x = min(limit, max(0, origin.x + dx))
+                clip.scroll(to: origin)
+                scroll.reflectScrolledClipView(clip)
+                return
+            }
+        }
+        super.sendEvent(event)
+    }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 

@@ -219,6 +219,7 @@ struct BarView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 26)
                 .animation(.spring(response: 0.34, dampingFraction: 0.8), value: store.visibleItems.count)
+                .background(HistoryScrollAnchor())
                 .id(Self.stripStartID)
             }
             .onChange(of: store.barPresentationToken) { _, _ in

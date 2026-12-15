@@ -1,5 +1,26 @@
 import AppKit
 import Carbon.HIToolbox
+import OSLog
+
+@MainActor
+final class HotKeyRetry {
+    private var pending: Task<Void, Never>?
+
+    func restart(attempt: @escaping @MainActor () -> Bool) {
+        pending?.cancel()
+        pending = nil
+        guard !attempt() else { return }
+        pending = Task {
+            var delay = 1
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(delay)) }
+                catch { return }
+                guard !Task.isCancelled, !attempt() else { return }
+                delay = min(60, delay * 2)
+            }
+        }
+    }
+}
 
 @MainActor
 final class HotKeyCenter {
@@ -13,67 +34,52 @@ final class HotKeyCenter {
 
     private init() {}
 
-    func start() {
-        installHandlerIfNeeded()
-        reload()
-    }
+    private let retry = HotKeyRetry()
+    private let log = Logger(subsystem: "com.greycorelabs.pesty", category: "HotKey")
 
-    private func installHandlerIfNeeded() {
-        guard handlerRef == nil else { return }
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
-                                 eventKind: OSType(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ -> OSStatus in
-            DispatchQueue.main.async { HotKeyCenter.shared.onTrigger?() }
-            return noErr
-        }, 1, &spec, nil, &handlerRef)
-    }
+    func start() { reload() }
 
-    /// Re-registers the global hotkey.
-    ///
-    /// The old registration has to be released before the new one can take the same
-    /// combination, so a failed `RegisterEventHotKey` leaves the app with no hotkey at
-    /// all. That is unrecoverable without a relaunch, and it is one of the ways the bar
-    /// "stops opening" (issue #64). Another process can hold the combination briefly
-    /// during login or a display change, so retry a few times before giving up, and put
-    /// the old registration back if the new one will not take.
     func reload() {
-        let previous = hotKeyRef
-        unregister()
-
-        let keyCode = UInt32(Settings.shared.hotkeyKeyCode)
-        let modifiers = UInt32(Settings.shared.hotkeyModifiers)
-        guard keyCode != 0 else { return }
-
-        if register(keyCode: keyCode, modifiers: modifiers) { return }
-
-        // Put the old one back so the user is never left without a hotkey, then retry.
-        hotKeyRef = previous
-        retryRegister(keyCode: keyCode, modifiers: modifiers, attemptsLeft: 5)
-    }
-
-    private func register(keyCode: UInt32, modifiers: UInt32) -> Bool {
-        let id = EventHotKeyID(signature: signature, id: 1)
-        var ref: EventHotKeyRef?
-        guard RegisterEventHotKey(keyCode, modifiers, id, GetApplicationEventTarget(), 0, &ref) == noErr
-        else { return false }
-        hotKeyRef = ref
-        return true
-    }
-
-    private func retryRegister(keyCode: UInt32, modifiers: UInt32, attemptsLeft: Int) {
-        guard attemptsLeft > 0 else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-            guard let self else { return }
-            let stale = self.hotKeyRef
-            self.unregister()
-            if self.register(keyCode: keyCode, modifiers: modifiers) { return }
-            self.hotKeyRef = stale
-            self.retryRegister(keyCode: keyCode, modifiers: modifiers, attemptsLeft: attemptsLeft - 1)
+        retry.restart { [weak self] in
+            guard let self else { return true }
+            return self.registerCurrentShortcut()
         }
     }
 
-    private func unregister() {
-        if let ref = hotKeyRef { UnregisterEventHotKey(ref); hotKeyRef = nil }
+    private func registerCurrentShortcut() -> Bool {
+        if handlerRef == nil {
+            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
+                                     eventKind: OSType(kEventHotKeyPressed))
+            let status = InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+                DispatchQueue.main.async {
+                    HotKeyCenter.shared.log.info("Global hotkey received")
+                    HotKeyCenter.shared.onTrigger?()
+                }
+                return noErr
+            }, 1, &spec, nil, &handlerRef)
+            guard status == noErr else {
+                log.error("Cannot install hotkey handler: \(status)")
+                return false
+            }
+        }
+
+        // A released Carbon reference cannot be reused, even on registration failure.
+        if let ref = hotKeyRef {
+            UnregisterEventHotKey(ref)
+            hotKeyRef = nil
+        }
+        let id = EventHotKeyID(signature: signature, id: 1)
+        var ref: EventHotKeyRef?
+        let status = RegisterEventHotKey(UInt32(Settings.shared.hotkeyKeyCode),
+                                         UInt32(Settings.shared.hotkeyModifiers), id,
+                                         GetApplicationEventTarget(), 0, &ref)
+        guard status == noErr, let ref else {
+            log.error("Hotkey unavailable (\(status)), will retry")
+            return false
+        }
+        hotKeyRef = ref
+        log.info("Global hotkey registered")
+        return true
     }
 
     static func describe(keyCode: Int, modifiers: Int) -> String {

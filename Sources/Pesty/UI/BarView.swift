@@ -91,19 +91,11 @@ struct BarView: View {
 
     private var searchIndicator: some View {
         HStack(spacing: searchIsActive ? 6 : 0) {
-            Button {
-                AppController.shared.setBarSearchEditing(true)
-                searchBridge.focusAtEnd()
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(searchIsActive ? Theme.chromeTextPrimary : Theme.chromeTextSecondary)
-                    .frame(width: 30, height: 30)
-                    .contentShape(Rectangle())
+            BarSearchButton {
+                AppController.shared.openBarSearch()
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Search")
-            .help("Search clipboard history")
+            .frame(width: 30, height: 30)
+            .fixedSize()
 
             // Kept mounted even in the compact state: the key monitor can
             // focus it synchronously and return the same first key event, so
@@ -111,8 +103,6 @@ struct BarView: View {
             NativeBarSearchField(
                 text: searchTextBinding,
                 bridge: searchBridge,
-                onBegin: { AppController.shared.setBarSearchEditing(true) },
-                onEnd: { AppController.shared.setBarSearchEditing(false) },
                 onSubmit: { AppController.shared.pasteSelected() },
                 onCancel: { AppController.shared.cancelBarSearchOrHide() },
                 onMoveSelection: { store.moveSelection(by: $0) }
@@ -131,12 +121,13 @@ struct BarView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 12)).foregroundStyle(Theme.chromeTextTertiary)
+                        .frame(width: 26, height: 30)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, searchIsActive ? 10 : 0)
         .frame(height: 30)
         .background(searchIsActive ? Theme.fieldBG : Color.clear, in: Capsule())
         // Without this, the search field competes for space with the
@@ -144,7 +135,6 @@ struct BarView: View {
         // below its intended width — an active query needs to keep its
         // requested width over the (infinitely flexible) tab strip.
         .layoutPriority(searchIsActive ? 2 : 0)
-        .animation(.easeOut(duration: 0.15), value: searchIsActive)
     }
 
     private var bulkDeleteButton: some View {

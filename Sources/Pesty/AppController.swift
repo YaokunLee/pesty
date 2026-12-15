@@ -330,10 +330,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         barController?.hide()
     }
 
-    func setBarSearchEditing(_ editing: Bool) {
-        let mode: BarInputMode = editing ? .search : .cards
-        guard store.barInputMode != mode else { return }
-        store.barInputMode = mode
+    func openBarSearch() {
+        store.barInputMode = .search
+        // SwiftUI may still be laying out the collapsed field when the button
+        // fires. Wait for layout, but never steal focus back after a clear/hide.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.store.barInputMode == .search,
+                  let bar = self.barController, bar.isPresented else { return }
+            bar.window?.contentView?.layoutSubtreeIfNeeded()
+            bar.focusSearchAtEnd()
+        }
     }
 
     /// Routes every edit from the native search field through here instead

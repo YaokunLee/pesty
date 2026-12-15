@@ -43,11 +43,40 @@ final class BarSearchFieldBridge {
     }
 }
 
+/// Keep a stable mouse target in the nonactivating panel, even while the
+/// neighbouring field is collapsing or relinquishing its field editor.
+struct BarSearchButton: NSViewRepresentable {
+    let open: () -> Void
+
+    final class Button: NSButton {
+        var open: (() -> Void)?
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        @objc func showSearch() { open?() }
+    }
+
+    func makeNSView(context: Context) -> Button {
+        let button = Button()
+        button.title = ""
+        button.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
+        button.imagePosition = .imageOnly
+        button.contentTintColor = .white.withAlphaComponent(0.85)
+        button.isBordered = false
+        button.setAccessibilityLabel("Search")
+        button.toolTip = "Search clipboard history"
+        button.target = button
+        button.action = #selector(Button.showSearch)
+        return button
+    }
+
+    func updateNSView(_ button: Button, context: Context) {
+        button.open = open
+    }
+}
+
 struct NativeBarSearchField: NSViewRepresentable {
     @Binding var text: String
     let bridge: BarSearchFieldBridge
-    let onBegin: () -> Void
-    let onEnd: () -> Void
     let onSubmit: () -> Void
     let onCancel: () -> Void
     let onMoveSelection: (Int) -> Void
@@ -98,14 +127,6 @@ struct NativeBarSearchField: NSViewRepresentable {
 
         init(parent: NativeBarSearchField) {
             self.parent = parent
-        }
-
-        func controlTextDidBeginEditing(_ notification: Notification) {
-            parent.onBegin()
-        }
-
-        func controlTextDidEndEditing(_ notification: Notification) {
-            parent.onEnd()
         }
 
         func controlTextDidChange(_ notification: Notification) {

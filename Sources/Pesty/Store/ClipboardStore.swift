@@ -22,8 +22,16 @@ enum BarInputMode: Equatable {
 final class ClipboardStore {
     static let shared = ClipboardStore()
 
-    private(set) var history: [ClipItem] = []
-    private(set) var pinboards: [Pinboard] = []
+    private(set) var history: [ClipItem] = [] {
+        didSet { scheduleSearchIndex() }
+    }
+    private(set) var pinboards: [Pinboard] = [] {
+        didSet { scheduleSearchIndex() }
+    }
+
+    private var searchIndex = ClipSearchIndex()
+    @ObservationIgnored private var indexTask: Task<Void, Never>?
+    @ObservationIgnored private var filteredItems: [ClipItem]?
 
     private var undoStack = ClipUndoStack()
     /// True while a deletion can still be undone; drives the bar's Undo button.
@@ -31,11 +39,11 @@ final class ClipboardStore {
     private var undoExpirationWorkItem: DispatchWorkItem?
 
     var source: BarSource = .history {
-        didSet { if source != oldValue { clearMultiSelection() } }
+        didSet { if source != oldValue { filteredItems = nil; clearMultiSelection() } }
     }
     var barInputMode: BarInputMode = .cards
     var searchText: String = "" {
-        didSet { if searchText != oldValue { clearMultiSelection() } }
+        didSet { if searchText != oldValue { filteredItems = nil; clearMultiSelection() } }
     }
     var selectedID: UUID?
     private(set) var multiSelectedIDs: Set<UUID> = []
@@ -83,14 +91,18 @@ final class ClipboardStore {
     /// Settings can report how much space history actually uses.
     var dataDirectory: URL { baseDir }
 
-    private init() {
+    private convenience init() {
         let base = (Settings.shared.iCloudSync ? ClipboardStore.iCloudBase : nil) ?? ClipboardStore.localBase
+        self.init(directory: base)
+        if Settings.shared.iCloudSync { startWatching() }
+    }
+
+    init(directory base: URL) {
         baseDir = base
         imagesDir = base.appendingPathComponent("images", isDirectory: true)
         storeURL = base.appendingPathComponent("store.json")
         prepareDirectories()
         load()
-        if Settings.shared.iCloudSync { startWatching() }
     }
 
     private func prepareDirectories() {
@@ -98,6 +110,28 @@ final class ClipboardStore {
         try? fm.createDirectory(at: imagesDir, withIntermediateDirectories: true,
                                 attributes: [.posixPermissions: 0o700])
         try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: baseDir.path)
+    }
+
+    // A single edit can mutate multiple arrays. Coalesce those mutations and
+    // discard work from superseded snapshots, including edits arriving via sync.
+    private func scheduleSearchIndex() {
+        filteredItems = nil
+        indexTask?.cancel()
+        indexTask = Task { [weak self] in
+            guard !Task.isCancelled, let self else { return }
+            let items = self.history + self.pinboards.flatMap(\.items)
+            let current = self.searchIndex
+            let worker = Task.detached(priority: .utility) { current.updated(for: items) }
+            let next = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard !Task.isCancelled else { return }
+            self.filteredItems = nil
+            self.searchIndex = next
+            if !self.searchText.isEmpty, self.selectedItem == nil { self.selectFirst() }
+        }
     }
 
     var visibleItems: [ClipItem] {
@@ -108,9 +142,13 @@ final class ClipboardStore {
         case .pinboard(let id):
             base = pinboards.first(where: { $0.id == id })?.items ?? []
         }
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return base }
-        return base.filter { $0.searchableText.contains(q) }
+        guard !searchText.isEmpty else { return base }
+        // Observe the index even on a cache hit so SwiftUI redraws when ready.
+        let index = searchIndex
+        if let filteredItems { return filteredItems }
+        let results = index.results(for: searchText, in: base)
+        filteredItems = results
+        return results
     }
 
     var selectedItem: ClipItem? {

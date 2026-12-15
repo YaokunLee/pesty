@@ -82,7 +82,9 @@ struct ClipItem: Identifiable, Codable, Equatable {
     }
 
     var searchableText: String {
-        [customTitle, text, sourceAppName, fileURLs.joined(separator: " "), colorHex]
+        let urls = fileURLs.joined(separator: " ")
+        let decoded = urls.removingPercentEncoding
+        return [customTitle, text, sourceAppName, urls, colorHex, decoded == urls ? nil : decoded]
             .compactMap { $0 }
             .joined(separator: " ")
             .lowercased()

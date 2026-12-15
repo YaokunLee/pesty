@@ -38,7 +38,7 @@ It is a faithful, native reimplementation of the Paste experience - built in **S
 - **All content types** - plain text, rich text, links, images, files, and colors.
 - **Pinboards** - save clips you reuse into named, color-tagged collections that never expire.
 - **iCloud sync** - optionally keep your history and pinboards in sync across your Macs via iCloud Drive.
-- **Instant search** - start typing to filter your whole history.
+- **Instant search** - type to filter history or the current pinboard. For Chinese text, try full pinyin (`kuailin`), initials (`klgd`), or a mix (`kl光电`) to find 快粼光电. Literal matches come first. Pinyin indexing runs locally in memory and covers the first 500 characters of each field. Literal search still covers the full text.
 - **Keyboard-first** - arrow keys to move, `return` to paste, `⌘1`–`⌘9` to quick-paste, `⌫` or `⌘⌫` to delete, `esc` to close.
 - **Paste directly** - drops the clip into the app you were using, no manual `⌘V` needed.
 - **Privacy-aware** - ignores clips marked concealed by password managers; history stored with `0600` permissions.

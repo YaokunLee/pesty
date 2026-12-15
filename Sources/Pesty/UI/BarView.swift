@@ -71,6 +71,9 @@ struct BarView: View {
             if store.hasUndoableDeletion {
                 undoButton
             }
+            if case .pinboard = store.source, !store.visibleItems.isEmpty || !store.searchText.isEmpty {
+                newClipButton
+            }
             moreMenu
         }
         .padding(.horizontal, 18)
@@ -249,16 +252,40 @@ struct BarView: View {
         }
     }
 
+    private var newClipButton: some View {
+        Button {
+            // Finish the button event before entering the editor's modal loop.
+            DispatchQueue.main.async { AppController.shared.newPinboardClip() }
+        } label: {
+            Label("New Clip", systemImage: "square.and.pencil")
+                .font(.system(size: 13, weight: .semibold))
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .foregroundStyle(.white)
+                .background(Theme.selection, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Add a text clip to this pinboard (⌘N)")
+    }
+
     private var emptyState: some View {
         VStack(spacing: 10) {
-            Image(systemName: store.searchText.isEmpty ? "doc.on.clipboard" : "magnifyingglass")
-                .font(.system(size: 34, weight: .light))
-                .foregroundStyle(Theme.chromeTextTertiary)
-            Text(store.searchText.isEmpty
-                 ? "Nothing copied yet"
-                 : "No matches for “\(store.searchText)”")
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.chromeTextSecondary)
+            if case .pinboard = store.source, store.searchText.isEmpty {
+                newClipButton
+                Text("Or right-click a clip in Clipboard and choose Pin.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.chromeTextSecondary)
+            } else {
+                Image(systemName: store.searchText.isEmpty ? "doc.on.clipboard" : "magnifyingglass")
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(Theme.chromeTextTertiary)
+                Text(store.searchText.isEmpty
+                     ? "Nothing copied yet"
+                     : "No matches for “\(store.searchText)”")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.chromeTextSecondary)
+            }
         }
     }
 }

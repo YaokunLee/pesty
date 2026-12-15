@@ -438,6 +438,23 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return "Paste to \(name)"
     }
 
+    func newPinboardClip() {
+        guard case let .pinboard(id) = store.source,
+              let board = store.pinboards.first(where: { $0.id == id }),
+              let bar = barController, bar.isPresented, let panel = bar.window,
+              NSApp.modalWindow == nil else { return }
+        suppressAutoHide = true
+        defer {
+            if bar.isPresented { panel.makeKeyAndOrderFront(nil) }
+            suppressAutoHide = false
+        }
+        guard case let .text(text, richTextData)? = ClipEditor.create(in: board.name, above: panel) else {
+            return
+        }
+        bar.resignSearch()
+        store.addTextClip(text, richTextData: richTextData, to: id)
+    }
+
     func editItem(_ item: ClipItem, launchWritingTools: Bool = false) {
         suppressAutoHide = true
         defer { suppressAutoHide = false }
@@ -568,8 +585,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard barController?.window?.isKeyWindow == true else { return false }
 
         let flags = event.modifierFlags
-        guard flags.contains(.command), flags.contains(.shift),
-              !flags.contains(.control), !flags.contains(.option) else { return false }
+        guard flags.contains(.command), !flags.contains(.control), !flags.contains(.option) else {
+            return false
+        }
+        if !flags.contains(.shift), Int(event.keyCode) == kVK_ANSI_N, case .pinboard = store.source {
+            if !event.isARepeat { newPinboardClip() }
+            return true
+        }
+        guard flags.contains(.shift) else { return false }
 
         switch Int(event.keyCode) {
         case kVK_ANSI_S:

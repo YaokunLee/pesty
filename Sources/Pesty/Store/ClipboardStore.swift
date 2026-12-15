@@ -428,6 +428,24 @@ final class ClipboardStore {
         scheduleSave()
     }
 
+    /// Create directly in the destination, without writing to the pasteboard
+    /// or the history. Reuse identical cards just as Pin does.
+    func addTextClip(_ text: String, richTextData: Data?, to boardID: UUID) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let index = pinboards.firstIndex(where: { $0.id == boardID }) else { return }
+        let type: ClipType = richTextData != nil ? .richText : (isWebLink(text) ? .link : .text)
+        let clip = ClipItem(type: type, text: text, rtfData: richTextData)
+        let existing = pinboards[index].items.first { $0.sameContent(as: clip) && $0.rtfData == richTextData }
+        if existing == nil {
+            pinboards[index].items.insert(clip, at: 0)
+            scheduleSave()
+        }
+        source = .pinboard(boardID)
+        searchText = ""
+        barInputMode = .cards
+        select(existing?.id ?? clip.id)
+    }
+
     func saveToPinboard(_ item: ClipItem, boardID: UUID) {
         guard let i = pinboards.firstIndex(where: { $0.id == boardID }) else { return }
         if pinboards[i].items.contains(where: { $0.sameContent(as: item) }) { return }

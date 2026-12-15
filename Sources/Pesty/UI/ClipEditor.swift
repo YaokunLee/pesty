@@ -7,6 +7,12 @@ enum ClipEditor {
         case color(String)
     }
 
+    static func create(in boardName: String, above bar: NSWindow) -> Edit? {
+        let editor = TextClipEditorController(item: ClipItem(type: .text),
+                                              launchWritingTools: false, destination: boardName)
+        return editor.run(above: bar)
+    }
+
     static func run(for item: ClipItem, launchWritingTools: Bool = false) -> Edit? {
         NSApp.activate(ignoringOtherApps: true)
         switch item.type {
@@ -49,6 +55,7 @@ enum ClipEditor {
 private final class TextClipEditorController: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private let item: ClipItem
     private let launchWritingTools: Bool
+    private let destination: String?
     private let panel: NSPanel
     private let textView = NSTextView()
     private let saveButton = NSButton()
@@ -56,7 +63,8 @@ private final class TextClipEditorController: NSObject, NSTextViewDelegate, NSWi
     private var result: ClipEditor.Edit?
     private var appliedRichFormatting = false
 
-    init(item: ClipItem, launchWritingTools: Bool) {
+    init(item: ClipItem, launchWritingTools: Bool, destination: String? = nil) {
+        self.destination = destination
         self.item = item
         self.launchWritingTools = launchWritingTools
         panel = NSPanel(
@@ -73,9 +81,16 @@ private final class TextClipEditorController: NSObject, NSTextViewDelegate, NSWi
         updateStats()
     }
 
-    func run() -> ClipEditor.Edit? {
+    func run(above bar: NSWindow? = nil) -> ClipEditor.Edit? {
         NSApp.activate(ignoringOtherApps: true)
         panel.center()
+        if let bar {
+            panel.level = NSWindow.Level(rawValue: bar.level.rawValue + 1)
+            if let bounds = bar.screen?.visibleFrame {
+                panel.setFrameOrigin(NSPoint(x: bounds.midX - panel.frame.width / 2,
+                                             y: bounds.midY - panel.frame.height / 2))
+            }
+        }
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(textView)
 
@@ -99,7 +114,7 @@ private final class TextClipEditorController: NSObject, NSTextViewDelegate, NSWi
 
     private func configurePanel() {
         panel.delegate = self
-        panel.title = "Edit \(item.type.label)"
+        panel.title = destination.map { "New Clip — \($0)" } ?? "Edit \(item.type.label)"
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
@@ -419,7 +434,8 @@ private final class TextClipEditorController: NSObject, NSTextViewDelegate, NSWi
         let characterStat = "\(characters) \(countLabel(characters, singular: "character"))"
         let wordStat = "\(words) \(countLabel(words, singular: "word"))"
         let lineStat = "\(lines) \(countLabel(lines, singular: "line"))"
-        statsLabel.stringValue = [characterStat, wordStat, lineStat].joined(separator: "  ·  ")
+        let stats = [characterStat, wordStat, lineStat].joined(separator: "  ·  ")
+        statsLabel.stringValue = destination.map { "New Clip in \($0)  ·  \(stats)" } ?? stats
         saveButton.isEnabled = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 

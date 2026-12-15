@@ -36,7 +36,7 @@ It is a faithful, native reimplementation of the Paste experience - built in **S
 - **Slide-up strip** - full-width, translucent bar that springs up from the bottom of the active screen.
 - **Color-coded cards** - each clip has a header band tinted per source app (consistent per app), with the app icon, type label, when it was copied, a preview, and a footer showing character count and a quick-paste number.
 - **All content types** - plain text, rich text, links, images, files, and colors.
-- **Pinboards** - save clips you reuse into named, color-tagged collections that never expire.
+- **Pinboards** - save clips you reuse into named, color-tagged collections that never expire. Right-click a card and choose **Pin**, or open a pinboard and click **New Clip** to write or paste text directly.
 - **iCloud sync** - optionally keep your history and pinboards in sync across your Macs via iCloud Drive.
 - **Instant search** - type to filter history or the current pinboard. For Chinese text, try full pinyin (`kuailin`), initials (`klgd`), or a mix (`kl光电`) to find 快粼光电. Literal matches come first. Pinyin indexing runs locally in memory and covers the first 500 characters of each field. Literal search still covers the full text.
 - **Keyboard-first** - arrow keys to move, `return` to paste, `⌘1`–`⌘9` to quick-paste, `⌫` or `⌘⌫` to delete, `esc` to close.
@@ -73,6 +73,7 @@ The build is signed with a Developer ID and notarized by Apple, so it opens with
 | Key | Action |
 | --- | --- |
 | `⌘⇧V` | Show / hide the strip (configurable) |
+| `⌘N` (in a pinboard) | Create a clip. Save with `⌘↩` or cancel with `esc` |
 | `⌘⇧S` (with strip open) | Open Settings |
 | `⌘⇧P` (with strip open) | Pause / resume clipboard monitoring |
 | `↑` / `↓` | Move from cards to tabs / back to cards |

@@ -91,10 +91,19 @@ struct BarView: View {
 
     private var searchIndicator: some View {
         HStack(spacing: searchIsActive ? 6 : 0) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(searchIsActive ? Theme.chromeTextPrimary : Theme.chromeTextSecondary)
-                .accessibilityHidden(true)
+            Button {
+                AppController.shared.setBarSearchEditing(true)
+                searchBridge.focusAtEnd()
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(searchIsActive ? Theme.chromeTextPrimary : Theme.chromeTextSecondary)
+                    .frame(width: 30, height: 30)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Search")
+            .help("Search clipboard history")
 
             // Kept mounted even in the compact state: the key monitor can
             // focus it synchronously and return the same first key event, so

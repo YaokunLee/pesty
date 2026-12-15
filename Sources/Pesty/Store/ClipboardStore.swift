@@ -5,15 +5,15 @@ extension Notification.Name {
     static let pestyStoreDidSave = Notification.Name("PestyStoreDidSave")
 }
 
-enum BarSource: Equatable {
+enum BarSource: Hashable {
     case history
     case pinboard(UUID)
 }
 
-/// Search stays expanded until explicitly cleared or the bar is reopened.
-/// Temporary changes of AppKit first responder do not dismiss it.
+/// The row receiving navigation keys, or the expanded native search editor.
 enum BarInputMode: Equatable {
     case cards
+    case tabs
     case search
 }
 
@@ -561,17 +561,20 @@ final class ClipboardStore {
     }
 
     func isSelected(_ id: UUID) -> Bool {
+        guard barInputMode != .tabs else { return false }
         if multiSelectedIDs.isEmpty { return selectedID == id }
         return multiSelectedIDs.contains(id)
     }
 
     func select(_ id: UUID) {
+        if barInputMode == .tabs { barInputMode = .cards }
         selectedID = id
         selectionAnchorID = id
         multiSelectedIDs = []
     }
 
     func toggleSelection(_ id: UUID) {
+        if barInputMode == .tabs { barInputMode = .cards }
         guard visibleItems.contains(where: { $0.id == id }) else { return }
         if multiSelectedIDs.isEmpty, let sel = selectedID, sel != id,
            visibleItems.contains(where: { $0.id == sel }) {
@@ -591,6 +594,7 @@ final class ClipboardStore {
     }
 
     func extendSelection(to id: UUID) {
+        if barInputMode == .tabs { barInputMode = .cards }
         let items = visibleItems
         guard let targetIndex = items.firstIndex(where: { $0.id == id }) else { return }
         guard let anchor = selectionAnchorID ?? selectedID,
@@ -624,6 +628,7 @@ final class ClipboardStore {
     }
 
     func prepareForBarPresentation() {
+        barInputMode = .cards
         applyRetentionPolicy()
         clearMultiSelection()
         barPresentationToken &+= 1

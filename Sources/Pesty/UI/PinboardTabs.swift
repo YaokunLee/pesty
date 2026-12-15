@@ -4,21 +4,25 @@ struct PinboardTabs: View {
     @Bindable private var store = ClipboardStore.shared
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                pill(title: "Clipboard",
-                     dot: nil,
-                     icon: "clock",
-                     selected: store.source == .history) {
-                    store.source = .history; store.selectFirst()
-                }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                tabs
+            }
+            .onChange(of: store.source) { _, source in
+                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(source) }
+            }
+            .onChange(of: store.barInputMode) { _, mode in
+                if mode == .tabs { proxy.scrollTo(store.source) }
+            }
+        }
+    }
 
-                ForEach(store.pinboards) { board in
-                    pill(title: board.name,
-                         dot: board.color,
-                         selected: store.source == .pinboard(board.id)) {
-                        store.source = .pinboard(board.id); store.selectFirst()
-                    }
+    private var tabs: some View {
+        HStack(spacing: 8) {
+            pill(title: "Clipboard", dot: nil, icon: "clock", source: .history)
+
+            ForEach(store.pinboards) { board in
+                pill(title: board.name, dot: board.color, source: .pinboard(board.id))
                     // Rename lived only in the context menu, which nobody found (#100).
                     .simultaneousGesture(TapGesture(count: 2).onEnded { rename(board) })
                     .help("Double-click or right-click to rename")
@@ -28,24 +32,27 @@ struct PinboardTabs: View {
                             store.deletePinboard(board.id)
                         }
                     }
-                }
-
-                Button(action: addPinboard) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Theme.chromeTextSecondary)
-                        .frame(width: 26, height: 26)
-                        .background(Theme.fieldBG, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help("New Pinboard")
             }
+            Button(action: addPinboard) {
+                Image(systemName: "plus")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Theme.chromeTextSecondary)
+                    .frame(width: 26, height: 26)
+                    .background(Theme.fieldBG, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .help("New Pinboard")
         }
     }
 
     private func pill(title: String, dot: Color?, icon: String? = nil,
-                      selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+                      source: BarSource) -> some View {
+        let selected = store.source == source
+        let focused = selected && store.barInputMode == .tabs
+        return Button {
+            store.source = source
+            store.selectFirst()
+        } label: {
             HStack(spacing: 6) {
                 if let icon {
                     Image(systemName: icon)
@@ -61,10 +68,14 @@ struct PinboardTabs: View {
             .foregroundStyle(selected ? Theme.chromeTextPrimary : Theme.chromeTextSecondary)
             .padding(.horizontal, 12)
             .frame(height: 29)
-            .background(selected ? Theme.pillSelected : Theme.pillBG, in: Capsule())
+            .background(focused ? Theme.selection : (selected ? Theme.pillSelected : Theme.pillBG),
+                        in: Capsule())
         }
         .buttonStyle(.plain)
         .fixedSize()
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue(focused ? "Keyboard focus" : "")
+        .id(source)
         .animation(.easeOut(duration: 0.15), value: selected)
     }
 

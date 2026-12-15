@@ -75,8 +75,10 @@ The build is signed with a Developer ID and notarized by Apple, so it opens with
 | `⌘⇧V` | Show / hide the strip (configurable) |
 | `⌘⇧S` (with strip open) | Open Settings |
 | `⌘⇧P` (with strip open) | Pause / resume clipboard monitoring |
-| `←` `→` `↑` `↓` | Move selection |
-| `return` | Paste selected clip |
+| `↑` / `↓` | Move from cards to tabs / back to cards |
+| `←` / `→` | Move between cards or cycle through tabs in the focused row |
+| `⌘←` / `⌘→` | Switch tabs directly from the cards |
+| `return` | Paste the selected clip, or enter the cards when a tab is focused |
 | `⌘1`–`⌘9` (configurable) | Quick-paste the Nth clip; add the plain-text modifier (default `⇧`) to paste unformatted |
 | `⌫` (search empty) or `⌘⌫` | Delete selected clip |
 | type anything | Search |

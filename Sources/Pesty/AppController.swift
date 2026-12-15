@@ -311,7 +311,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // presentation's keys: Return would not paste and arrows would move
         // a caret in an empty query.
         barController?.resignSearch()
-        store.barInputMode = .cards
         store.searchText = ""
         store.source = .history
         store.prepareForBarPresentation()
@@ -633,6 +632,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return event
         }
 
+        if store.handleBarNavigation(keyCode: code, command: cmd, isRepeat: event.isARepeat) {
+            return nil
+        }
+
         switch code {
         case kVK_Escape:
             if !store.multiSelectedIDs.isEmpty {
@@ -644,16 +647,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return nil
         case kVK_Return, kVK_ANSI_KeypadEnter:
             pasteSelected(); return nil
-        case kVK_LeftArrow:
-            if cmd { moveBarSection(by: -1) } else { store.moveSelection(by: -1) }
-            return nil
-        case kVK_RightArrow:
-            if cmd { moveBarSection(by: 1) } else { store.moveSelection(by: 1) }
-            return nil
-        case kVK_UpArrow:
-            store.moveSelection(by: -1); return nil
-        case kVK_DownArrow:
-            store.moveSelection(by: 1); return nil
         case kVK_Delete:
             if cmd { deleteEffectiveSelection(permanently: opt); return nil }
             // Backspace edits the query before it can remove a filtered clip,
@@ -710,19 +703,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return nil
         }
         return event
-    }
-
-    /// Cycles the same sources, in the same order, that the tab bar presents.
-    /// The plus button is intentionally excluded: it creates a new pinboard
-    /// rather than representing a navigable section.
-    private func moveBarSection(by delta: Int) {
-        let sources: [BarSource] = [.history] + store.pinboards.map { .pinboard($0.id) }
-        guard !sources.isEmpty else { return }
-
-        let currentIndex = sources.firstIndex(of: store.source) ?? 0
-        let nextIndex = (currentIndex + delta % sources.count + sources.count) % sources.count
-        store.source = sources[nextIndex]
-        store.selectFirst()
     }
 
     private func isPrintableTextIntent(_ event: NSEvent) -> Bool {
